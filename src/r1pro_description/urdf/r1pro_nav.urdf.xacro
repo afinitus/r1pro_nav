@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!--
+  R1 Pro Nav2 URDF wrapper.
+
+  Strategy: include Galaxea's mechanically-measured URDF from the installed mobiman
+  share, then tack on two extra frames that Nav2 requires:
+    * base_footprint  : REP-105 ground-projection of base_link
+    * livox_frame     : the frame_id the LiDAR topic publishes with
+                        (needs to exist in TF for pointcloud consumers)
+
+  If the upstream mobiman URDF location changes, update the include below.
+-->
+<robot name="r1pro_nav" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="base_urdf_path"
+             default="/home/nvidia/galaxea/install/mobiman/share/mobiman/urdf/R1_PRO/urdf/r1_pro.urdf"/>
+
+  <!-- Include the Galaxea URDF.
+       xacro will inline all <link> and <joint> tags from the included file.
+       The included URDF defines the outer <robot name="...">; xacro handles the merge. -->
+  <xacro:include filename="$(arg base_urdf_path)"/>
+
+  <!-- ============================================================
+       REP-105 base_footprint: ground-projection of base_link.
+       For R1 Pro the base_link origin is already essentially at
+       ground level (SolidWorks export origin); z=0 offset is safe.
+       If you later remeasure and find base_link is above ground,
+       set z to negative of that offset.
+       ============================================================ -->
+  <link name="base_footprint"/>
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="base_footprint"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============================================================
+       livox_frame: alias of lidar_chassis_left_link.
+       Livox ros driver stamps its PointCloud2 with frame_id=livox_frame,
+       which the URDF does not define. We add a zero-offset fixed joint
+       so /scan and the voxel layer in the local costmap find the frame.
+       ============================================================ -->
+  <link name="livox_frame"/>
+  <joint name="livox_frame_alias" type="fixed">
+    <parent link="lidar_chassis_left_link"/>
+    <child link="livox_frame"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+</robot>

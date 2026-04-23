@@ -1,0 +1,45 @@
+# tmuxp load ~/r1pro_nav_ws/src/r1pro_bringup/sessions/mapping.yaml
+# SLAM Toolbox mapping mode. Drive slowly via RC; pause at doorways; cover each
+# room twice. Save the map when done per instructions in the README.
+session_name: r1pro_mapping
+start_directory: ~
+environment:
+  ROS_DOMAIN_ID: "14"
+  ROS_LOCALHOST_ONLY: "1"
+windows:
+  - window_name: galaxea
+    focus: true
+    panes:
+      - shell_command:
+          - cd ~/galaxea/install/startup_config/share/startup_config/script/
+          - ./robot_startup.sh boot ../sessions.d/ATCStandard/R1PROBody.d/
+
+  - window_name: mapping
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/galaxea/install/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 12
+          - ros2 launch r1pro_bringup mapping.launch.py use_rviz:=true
+
+  - window_name: monitor
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 20
+          - ros2 topic hz /scan
+
+  - window_name: save
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - echo 'When the map looks complete, run:'
+          - echo '  mkdir -p ~/galaxea/maps'
+          - echo '  ros2 run nav2_map_server map_saver_cli -f ~/galaxea/maps/home \\'
+          - echo '    --ros-args -p map_subscribe_transient_local:=true'
+          - echo ''
+          - echo '  ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph \\'
+          - echo '    "{filename: \"/home/nvidia/galaxea/maps/home_graph\"}"'

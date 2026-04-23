@@ -1,0 +1,29 @@
+# ============================================================================
+# twist_mux: priority mux for chassis velocity commands.
+# Pipeline:
+#   Nav2 controller -> /cmd_vel_nav
+#   Nav2 velocity_smoother smooths /cmd_vel_nav -> /cmd_vel   (Nav2 native remap)
+#   twist_mux:
+#     inputs:
+#       nav    = /cmd_vel          priority 10
+#       teleop = /cmd_vel_teleop   priority 100
+#     output  = /cmd_vel_mux       (set via launch remap cmd_vel_out -> cmd_vel_mux)
+#   collision_monitor:
+#     in  = /cmd_vel_mux
+#     out = /cmd_vel_safe
+#   relay /cmd_vel_safe -> /motion_target/target_speed_chassis
+#
+# The operator RC-teleop lane is optional; until we wire a teleop publisher it
+# simply stays silent and Nav2 wins by default.
+# ============================================================================
+twist_mux:
+  ros__parameters:
+    topics:
+      nav:
+        topic: /cmd_vel
+        timeout: 0.5
+        priority: 10
+      teleop:
+        topic: /cmd_vel_teleop
+        timeout: 0.5
+        priority: 100          # operator always wins

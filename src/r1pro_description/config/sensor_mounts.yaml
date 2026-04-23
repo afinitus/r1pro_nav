@@ -1,0 +1,58 @@
+# ============================================================================
+# Ground-truth sensor mount values extracted from Galaxea mobiman R1_PRO URDF.
+# File ref: /home/nvidia/galaxea/install/mobiman/share/mobiman/urdf/R1_PRO/urdf/r1_pro.urdf
+# Units: meters / radians. Frame: base_link unless otherwise noted.
+# These values drive the r1pro_odometry/swerve_odom_node and are shown to
+# operators/debuggers as the authoritative geometry.
+# ============================================================================
+
+# Base_link is at the chassis SolidWorks origin, essentially at ground level
+# (within ~5 mm accuracy). base_footprint is collocated.
+base_link_to_ground_z: 0.0
+
+lidar:
+  link: lidar_chassis_left_link    # URDF link name
+  frame_id: livox_frame            # what the sensor driver publishes
+  x: 0.15711
+  y: 0.26215
+  z: 0.29465
+  roll: 0.0
+  pitch: 0.0
+  yaw: 0.0
+
+imu_chassis:
+  link: imu_chassis_link
+  x: 0.0018377
+  y: 0.0
+  z: 0.25135
+
+# Swerve wheel positions in base_link (XY), from steer_motor_joint{1,2,3} origins.
+# The swerve forward kinematics node consumes these via ROS parameters.
+wheels:
+  front_left:
+    x: 0.16897
+    y: 0.28
+    steer_joint: steer_motor_joint1
+    wheel_joint: wheel_motor_joint1
+  front_right:
+    x: 0.16897
+    y: -0.28
+    steer_joint: steer_motor_joint2
+    wheel_joint: wheel_motor_joint2
+  rear:
+    x: -0.32703
+    y: 0.0
+    steer_joint: steer_motor_joint3
+    wheel_joint: wheel_motor_joint3
+
+# Wheel center Z above base_link = steer_joint.z + wheel_joint.z (negative)
+# = 0.16415 - 0.09415 = 0.07. Wheel radius therefore ~0.07 m (to touch ground).
+wheel_radius: 0.07
+
+# Chassis cameras (for completeness; not used in Nav2 obstacle layer).
+cameras:
+  chassis_front_left:  { x:  0.21100, y:  0.13270, z: 0.25265, roll: -1.5708, pitch: 0.0, yaw: -1.5708 }
+  chassis_front_right: { x:  0.21100, y: -0.13270, z: 0.25265, roll: -1.5708, pitch: 0.0, yaw: -1.5708 }
+  chassis_left:        { x: -0.01753, y:  0.32353, z: 0.25265, roll: -1.5708, pitch: 0.0, yaw:  0.0    }
+  chassis_right:       { x: -0.01753, y: -0.32353, z: 0.25265, roll: -1.5708, pitch: 0.0, yaw:  3.1416 }
+  chassis_rear:        { x: -0.36106, y:  0.0,     z: 0.26465, roll: -1.5708, pitch: 0.0, yaw:  1.5708 }

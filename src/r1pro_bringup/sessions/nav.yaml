@@ -1,0 +1,61 @@
+# tmuxp load ~/r1pro_nav_ws/src/r1pro_bringup/sessions/nav.yaml
+# Starts Galaxea body drivers + our Nav2 stack. Operator uses the `goals` pane
+# to send waypoint commands, and the `monitor` pane to watch rates/status.
+session_name: r1pro_nav
+start_directory: ~
+environment:
+  # Keep ROS_DOMAIN_ID consistent with the operator's existing setup.
+  # If you are using a different domain, change here.
+  ROS_DOMAIN_ID: "14"
+  ROS_LOCALHOST_ONLY: "1"
+windows:
+  - window_name: galaxea
+    focus: true
+    panes:
+      - shell_command:
+          # R1PROBody.d — body drivers only (HDAS + mobiman), NOT the paid Galaxea nav.
+          - cd ~/galaxea/install/startup_config/share/startup_config/script/
+          - ./robot_startup.sh boot ../sessions.d/ATCStandard/R1PROBody.d/
+
+  - window_name: nav
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/galaxea/install/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 12   # wait for Galaxea HDAS + mobiman to come up
+          - ros2 launch r1pro_bringup full_stack.launch.py use_rviz:=false
+
+  - window_name: monitor
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 25
+          - ros2 topic hz /odometry/filtered
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 25
+          - ros2 topic hz /scan
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 25
+          - ros2 topic hz /motion_target/target_speed_chassis
+
+  - window_name: goals
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - echo 'Ready. Try:  ros2 run r1pro_nav goto kitchen'
+          - echo '    Or:  ros2 run r1pro_nav goto_sequence kitchen living bedroom home'
+
+  - window_name: rviz
+    panes:
+      - shell_command:
+          - source /opt/ros/humble/setup.bash
+          - source ~/r1pro_nav_ws/install/setup.bash
+          - sleep 20
+          - rviz2 -d $(ros2 pkg prefix r1pro_nav)/share/r1pro_nav/rviz/nav2_default_view.rviz

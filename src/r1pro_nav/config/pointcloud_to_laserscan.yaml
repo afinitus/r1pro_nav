@@ -1,0 +1,22 @@
+# ============================================================================
+# Livox MID-360 PointCloud2 -> LaserScan converter
+# In:  /hdas/lidar_chassis_left  (PointCloud2, frame_id=livox_frame)
+# Out: /scan                     (LaserScan, 10 Hz, frame_id=base_footprint)
+# ============================================================================
+pointcloud_to_laserscan:
+  ros__parameters:
+    target_frame: base_footprint
+    transform_tolerance: 0.05
+    # Height band: above floor dust, below ceiling fixtures.
+    # LiDAR sits ~0.295 m above base_link per URDF.
+    min_height: 0.15
+    max_height: 1.70
+    angle_min: -3.141593
+    angle_max:  3.141593
+    angle_increment: 0.008727   # 0.5 deg
+    scan_time: 0.1              # 10 Hz
+    range_min: 0.20             # MID-360 blind zone + margin
+    range_max: 40.0
+    use_inf: true
+    concurrency_level: 2
+    inf_epsilon: 1.0

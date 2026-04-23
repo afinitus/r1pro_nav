@@ -1,0 +1,79 @@
+# ============================================================================
+# robot_localization EKF for fusing swerve wheel odometry + chassis IMU
+# Inputs:
+#   /odometry/wheel         (nav_msgs/Odometry)      from r1pro_odometry/swerve_odom
+#   /hdas/imu_chassis       (sensor_msgs/Imu)        from Galaxea HDAS
+# Output:
+#   /odometry/filtered      (nav_msgs/Odometry)
+#   TF: odom -> base_footprint
+# ============================================================================
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.1
+    two_d_mode: true
+    publish_tf: true
+    transform_time_offset: 0.0
+    transform_timeout: 0.05
+    print_diagnostics: true
+    debug: false
+
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    use_sim_time: false
+
+    # -------- Wheel odometry (velocity only; swerve position drifts) --------
+    odom0: /odometry/wheel
+    # order of the config vector: x, y, z, roll, pitch, yaw,
+    #                             vx, vy, vz, vroll, vpitch, vyaw,
+    #                             ax, ay, az
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative: false
+    odom0_queue_size: 10
+    odom0_nodelay: false
+
+    # -------- Chassis IMU --------
+    # We trust vyaw (angular.z), linear ax/ay for heading corrections.
+    # We do NOT trust raw orientation yet; turn on after confirming covariance
+    # is non-zero from runtime recon.
+    imu0: /hdas/imu_chassis
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  true,  true,  false]
+    imu0_differential: false
+    imu0_relative: true
+    imu0_queue_size: 10
+    imu0_remove_gravitational_acceleration: true
+    imu0_nodelay: false
+
+    # If Galaxea's IMU publishes all-zero covariance, uncomment overrides:
+    # imu0_pose_rejection_threshold: 0.3
+    # imu0_twist_rejection_threshold: 0.3
+    # imu0_linear_acceleration_rejection_threshold: 0.5
+
+    # Process noise — tuned for swerve-and-indoor-IMU.
+    process_noise_covariance: [0.05, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0.05, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0.06, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0.03, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0.03, 0,    0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0.06, 0,    0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0.025,0,    0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0.025,0,    0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0.04, 0,    0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.02, 0,    0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,    0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.01, 0,
+                               0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0.015]

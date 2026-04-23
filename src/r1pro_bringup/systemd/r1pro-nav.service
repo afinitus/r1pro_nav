@@ -1,0 +1,21 @@
+[Unit]
+Description=R1 Pro Nav2 Stack (Galaxea body + Nav2 via tmuxp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nvidia
+Environment=HOME=/home/nvidia
+Environment=ROS_DOMAIN_ID=14
+Environment=ROS_LOCALHOST_ONLY=1
+# -d flag detaches; we background the tmux server and keep this unit alive
+# via the tmux session wait.
+ExecStart=/usr/bin/tmuxp load -d /home/nvidia/r1pro_nav_ws/src/r1pro_bringup/sessions/nav.yaml
+ExecStartPost=/bin/bash -lc 'sleep 5 && tmux has-session -t r1pro_nav'
+ExecStop=/usr/bin/tmux kill-session -t r1pro_nav
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

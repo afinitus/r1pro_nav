@@ -1,0 +1,214 @@
+=== Phase 0 Recon — R1 Pro Nav2 Deployment ===
+Host: NVIDIA Jetson AGX Orin 32GB
+OS: Ubuntu 22.04.4 LTS (jammy)
+ROS: Humble (confirmed via /opt/ros/humble)
+ROS_DISTRO=humble
+ROS_DOMAIN_ID=14   (mission doc mentions 72; we keep 14 to match operator's existing setup)
+ROS_LOCALHOST_ONLY=1
+ROS_IP=192.168.1.194
+
+=== Galaxea SDK ===
+Location: /home/nvidia/galaxea/install/
+Package count: 78
+Version-relevant packages present:
+  - HDAS (Hardware Data Acquisition System)
+  - hdas_msg
+  - mobiman (chassis control, IK, eepose)
+  - mobiman_msg
+  - livox_ros_driver2
+  - realsense2_camera, zed_wrapper, signal_camera
+  - navigation, navfn_planner, astar_global_planner  (<-- GALAXEA'S PROPRIETARY NAV — we replace this)
+  - localization, omni_tracker
+  - teleoperation_ros2, teleoperation_msg_ros2
+  - system_manager, robot_monitor, greenwave_monitor
+  - ocs2_* (optimal control solver suite)
+
+=== Startup configs ===
+/home/nvidia/galaxea/install/startup_config/share/startup_config/sessions.d/
+  ATCArm/           (arm teleop)
+  ATCHostStandard/
+  ATCNavigation/    <-- includes R1PROVRTeleopNAV.d (Galaxea paid nav)
+    R1PROVRTeleopNAV.d/
+      hdas.yaml, mobiman.yaml, navigation.yaml, system.yaml, teleop.yaml, tools.yaml, websocket_bridge.yaml
+    R1VRTeleopNAV.d/
+  ATCStandard/
+    R1Body.d/, R1LITEBody.d/, R1PROBody.d/, R1PROCT.d/, R1PROFirstModel.d/,
+    R1PROIsomorphicTeleop.d/, R1PROVRTeleop.d/, R1PROVRTeleop_pro_z.d/,
+    R1PROVRTeleop_whole_body.d/
+  ATCSystem/
+
+R1PROBody.d/ (our target — body drivers only, NO Galaxea nav):
+  hdas.yaml       -> panes: start_hdas_r1pro.sh, start_zed_camera.sh,
+                             start_signal_camera_head.sh, start_realsense_camera_r1pro.sh
+  mobiman.yaml    -> panes: start_mobiman_r1pro_chassis.sh,
+                             start_mobiman_r1pro_joint_pid.sh,
+                             start_mobiman_r1_gripper_controller.sh R1PRO,
+                             start_mobiman_r1pro_pose_ee.sh
+  ros2_discovery.yaml
+  tools.yaml
+
+ATCNavigation/R1PROVRTeleopNAV.d/navigation.yaml runs:
+  start_localization.sh          -> ros2 launch localization localization.py
+  start_navigation_planning.sh   -> ros2 launch navigation nav_exe.py
+  start_tf2_livox_frame.sh       -> static_transform_publisher 0.236 0.262 0.259 0 0 0 body livox_frame
+  start_tf2_base_footpoint.sh    -> static_transform_publisher 0.001 0.00 0.00 0 0 0 body base_footprint
+
+=== HDAS launch (ros2 launch HDAS r1pro.py) — confirmed topics ===
+From /home/nvidia/galaxea/install/HDAS/share/HDAS/launch/r1pro.py DeclareLaunchArgument defaults:
+
+Feedback (HDAS -> ROS):
+  /hdas/feedback_chassis                 (swerve wheels)
+  /hdas/feedback_torso                   (4 joints)
+  /hdas/feedback_arm_left                (7 joints)
+  /hdas/feedback_arm_right               (7 joints)
+  /hdas/feedback_gripper_left            (2 prismatic fingers)
+  /hdas/feedback_gripper_right           (2 prismatic fingers)
+  /hdas/feedback_hand_left               (only with dex hands)
+  /hdas/feedback_hand_right              (only with dex hands)
+  /hdas/feedback_arm_temp_left           (temperatures)
+  /hdas/feedback_arm_temp_right
+  /hdas/feedback_left_arm_wrench         (F/T)
+  /hdas/feedback_right_arm_wrench
+  /hdas/feedback_status_arm_left/right
+  /hdas/feedback_status_torso
+  /hdas/feedback_status_chassis
+  /hdas/imu_chassis                      (chassis IMU)
+  /hdas/imu_torso                        (torso IMU)
+  /hdas/bms                              (battery)
+  /hdas/vcu_version, /hdas/tcu_version, /hdas/ccu_version
+  /hdas/left_acu_version, /hdas/right_acu_version
+  /hdas/left_acu_motor_version, /hdas/right_acu_motor_version
+
+RC / controller:
+  /controller                            (input state — mode switch)
+
+Low-level commands (HDAS <- mobiman):
+  /motion_control/control_chassis
+  /motion_control/control_torso
+  /motion_control/control_arm_left
+  /motion_control/control_arm_right
+  /motion_control/control_gripper_left, _right
+  /motion_control/position_control_gripper_left, _right
+  /motion_control/force_control_gripper_left, _right
+  /motion_control/control_hand_left, _right
+
+LiDAR topic (from Livox driver, discovered via session yaml):
+  /hdas/lidar_chassis_left               (PointCloud2, 10 Hz, frame_id=livox_frame)
+
+High-level chassis target (from mobiman/launch/simpleExample/R1_PRO/r1_pro_chassis_control_launch.py):
+  /motion_target/target_speed_chassis    (geometry_msgs/Twist)  <-- Nav2 publishes here
+  /motion_target/brake_mode              (std_msgs/Bool)
+  /motion_target/chassis_acc_limit       (geometry_msgs/Twist, per mission doc)
+
+=== URDF — measured geometry from mobiman/share/mobiman/urdf/R1_PRO/urdf/r1_pro.urdf ===
+
+Root link:  base_link
+Total links: 46
+Total joints: 45
+
+Chassis geometry (meters, in base_link frame):
+  lidar_chassis_left_joint  parent=base_link  child=lidar_chassis_left_link
+     xyz=(0.15711, 0.26215, 0.29465)  rpy=(0 0 0)
+
+  imu_chassis_joint         parent=base_link  child=imu_chassis_link
+     xyz=(0.0018377, 0, 0.25135)  rpy=(0 0 0)
+
+Swerve wheels (confirmed 3-wheel):
+  steer_motor_joint1 parent=base_link  xyz=( 0.16897,  0.28,    0.16415)   <- FRONT LEFT
+  steer_motor_joint2 parent=base_link  xyz=( 0.16897, -0.28,    0.16415)   <- FRONT RIGHT
+  steer_motor_joint3 parent=base_link  xyz=(-0.32703,  0,       0.16415)   <- REAR
+  wheel_motor_joint1 parent=steer1     xyz=(0, 0, -0.09415)
+  wheel_motor_joint2 parent=steer2     xyz=(0, 0, -0.09415)
+  wheel_motor_joint3 parent=steer3     xyz=(0, 0, -0.09415)
+
+  -> Wheel XY positions in base_link (used by swerve forward kinematics):
+       FL: (0.169,  0.28)
+       FR: (0.169, -0.28)
+       RR: (-0.327, 0.00)
+  -> Steer axis z = 0.16415 above base_link
+  -> Wheel center z = 0.07 above base_link (before wheel radius)
+
+Chassis cameras (all fixed, rpy indicates orientation):
+  camera_chassis_front_left   xyz=( 0.211,  0.1327,  0.25265)  rpy=(-1.5708 0 -1.5708)
+  camera_chassis_front_right  xyz=( 0.211, -0.1327,  0.25265)  rpy=(-1.5708 0 -1.5708)
+  camera_chassis_left         xyz=(-0.0175, 0.3235,  0.25265)  rpy=(-1.5708 0 0)
+  camera_chassis_right        xyz=(-0.0175,-0.3235,  0.25265)  rpy=(-1.5708 0 3.1416)
+  camera_chassis_rear         xyz=(-0.3611, 0,       0.26465)  rpy=(-1.5708 0 1.5708)
+
+Torso joints (4 DOF) with limits:
+  torso_joint1: [-1.1345, 1.8326]
+  torso_joint2: [-2.7925, 2.5307]
+  torso_joint3: [-1.8326, 1.5708]
+  torso_joint4: [-3.0543, 3.0543]
+
+Arms (7 DOF each) joint1 range: [-4.4506, 1.3090]  (shoulder rotation)
+Grippers: 2 prismatic fingers each, stroke 0 to 0.05 m
+
+=== FRAME NAMING NOTE ===
+- URDF uses `base_link` as root, `lidar_chassis_left_link` for LiDAR.
+- LiDAR topic publishes with frame_id = `livox_frame` (NOT matching URDF link name).
+- Galaxea's own navigation scripts ADD static transforms:
+    body -> livox_frame    (0.236, 0.262, 0.259)
+    body -> base_footprint (0.001, 0, 0)
+  i.e. Galaxea uses a separate "body" frame. We will NOT replicate this — the R1PROBody.d
+  profile does NOT launch these transforms. We build our own REP-105 tree:
+    map -> odom -> base_footprint -> base_link -> (rest of URDF) plus
+    lidar_chassis_left_link -> livox_frame (zero offset) so LaserScan's frame_id is reachable.
+
+Difference check between Galaxea body->livox_frame (0.236, 0.262, 0.259) and URDF
+  base_link->lidar_chassis (0.157, 0.262, 0.295):
+    body vs base_link offset  ≈ (+0.079, 0, +0.036)
+  Conclusion: Galaxea's "body" frame is offset from URDF base_link; we use URDF values
+  directly (they're the mechanically-accurate ones exported from SolidWorks).
+
+=== Packages installed (relevant) ===
+  ros-humble-foxglove-bridge 0.8.3
+  ros-humble-nav2-msgs 1.1.18
+  ros-humble-robot-localization 3.5.3
+  ros-humble-joint-state-publisher 2.4.0
+  ros-humble-robot-state-publisher 3.0.3
+  ros-humble-xacro 2.0.13
+  ros-humble-tf2-* 0.25.12
+  tmuxp
+  tmux
+  git 2.34.1
+
+=== Packages required but NOT installed (to be installed in Phase 1) ===
+  ros-humble-nav2-bringup
+  ros-humble-navigation2
+  ros-humble-slam-toolbox
+  ros-humble-pointcloud-to-laserscan
+  ros-humble-twist-mux
+  ros-humble-topic-tools
+  (all available via apt-cache)
+
+=== System health ===
+Disk:  937G total, 53G used, 837G free on /          (>> 20G required)
+Memory: 29 Gi total, 26 Gi free
+Architecture: arm64 (aarch64)  — Jetson Orin NX/AGX
+
+=== Runtime topic recon (requires operator to start R1PROBody.d) ===
+NOT CAPTURED IN THIS SESSION.
+The following commands MUST be run by the operator after:
+  cd ~/galaxea/install/startup_config/share/startup_config/script/
+  ./robot_startup.sh boot ../sessions.d/ATCStandard/R1PROBody.d/
+Expected outputs are documented in tools/recon_topics.sh (created this session).
+
+Rate expectations (from mission ground-truth table):
+  /hdas/lidar_chassis_left : 10 Hz
+  /hdas/imu_chassis        : >=100 Hz
+  /hdas/feedback_chassis   : >=50 Hz
+  /hdas/bms                : ~1 Hz
+
+=== Phase 0 gate status ===
+[x] OS + ROS version confirmed (Ubuntu 22.04 + ROS Humble)
+[x] Galaxea SDK located + R1PROBody.d profile identified
+[x] URDF located + full kinematic geometry extracted (ground-truth, not guesses)
+[x] HDAS topic space documented from launch file defaults
+[x] >= 20 GB free disk
+[x] Required apt packages availability checked
+[ ] Runtime topic rates / frame_ids — must be captured by operator via tools/recon_topics.sh
+[ ] TF graph PDF — requires runtime, will be produced in Phase 2 via view_frames
+
+-> Proceeding to Phase 1 on the basis of static analysis gate items completed.
+-> Operator should run tools/recon_topics.sh after Phase 10 to capture runtime confirmations.

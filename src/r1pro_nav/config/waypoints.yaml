@@ -1,0 +1,12 @@
+# ============================================================================
+# Named waypoints in the map frame.
+# Hand-editable. Tool to append: `ros2 run r1pro_nav save_waypoint <name>`
+# All poses: x/y in meters, yaw in radians, in the `map` frame.
+# Replace the examples below after first real map-build.
+# ============================================================================
+waypoints:
+  home:      { x:  0.00, y:  0.00, yaw:  0.00 }
+  kitchen:   { x:  3.20, y: -1.10, yaw:  1.5708 }
+  living:    { x:  5.80, y:  0.40, yaw:  0.00 }
+  bedroom:   { x:  2.50, y:  4.00, yaw:  3.1416 }
+  entrance:  { x:  0.50, y:  2.10, yaw: -1.5708 }

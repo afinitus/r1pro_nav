@@ -1,0 +1,13 @@
+build/
+install/
+log/
+# Reference clones aren't committed here (mission doc Phase 6.2).
+src/_upstream_nav2/
+src/_ref_*/
+# Recon pdfs are binary artifacts.
+docs/*.pdf
+# Generated bags.
+docs/validation/*.bag/
+docs/validation/*.mcap
+__pycache__/
+*.pyc
